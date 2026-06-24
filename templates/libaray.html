@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>图书管理系统</title>
+    <!-- ==================== CSS 样式 ==================== -->
+    <style>
+        /* 整体页面 */
+        body {
+            font-family: Arial, sans-serif;   /* 字体 */
+            width: 700px;                     /* 页面宽度 */
+            margin: 20px auto;                /* 居中 */
+        }
+        h1 {
+            text-align: center;               /* 标题居中 */
+        }
+        /* 表格 */
+        table {
+            border-collapse: collapse;        /* 合并边框 */
+            width: 100%;
+        }
+        th, td {
+            border: 1px solid #333;           /* 边框 */
+            padding: 8px;                     /* 内边距 */
+            text-align: center;               /* 文字居中 */
+        }
+        th {
+            background-color: #ddd;           /* 表头灰色背景 */
+        }
+        /* 添加区域 */
+        .add-area {
+            background-color: #f5f5f5;        /* 浅灰背景 */
+            padding: 15px;                    /* 内边距 */
+            margin-bottom: 20px;              /* 和表格之间留空 */
+        }
+        .add-area input {
+            padding: 6px;                     /* 输入框内边距 */
+            margin-right: 10px;               /* 输入框之间间距 */
+        }
+        .add-area button {
+            padding: 6px 16px;                /* 按钮大小 */
+            cursor: pointer;                  /* 鼠标变小手 */
+        }
+        /* 删除按钮 */
+        .del-btn {
+            background-color: red;            /* 红色背景 */
+            color: white;                     /* 白色文字 */
+            border: none;                     /* 去边框 */
+            padding: 4px 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== 标题 ==================== -->
+    <h1>图书管理系统</h1>
+
+    <!-- ==================== 添加图书区域 ==================== -->
+    <div class="add-area">
+        <input id="titleInput" type="text" placeholder="书名">
+        <input id="authorInput" type="text" placeholder="作者">
+        <button id="addBtn">添加图书</button>
+    </div>
+
+    <!-- ==================== 图书表格 ==================== -->
+    <table id="bookTable">
+        <tr>
+            <th>书名</th>
+            <th>作者</th>
+            <th>状态</th>
+            <th>操作</th>
+        </tr>
+    </table>
+
+    <!-- ==================== JavaScript 逻辑 ==================== -->
+    <script>
+        // ----- 配置 -----
+        const API = 'http://127.0.0.1:5000';              // 后端地址
+
+        // ----- 获取页面元素 -----
+        const table = document.getElementById('bookTable');
+        const titleInput = document.getElementById('titleInput');
+        const authorInput = document.getElementById('authorInput');
+        const addBtn = document.getElementById('addBtn');
+
+        // ==================== 1. 加载图书列表 ====================
+        function loadBooks() {
+            fetch(API + '/books')                         // 发 GET 请求
+                .then(res => res.json())                  // 把返回的 JSON 转成 JS 数组
+                .then(books => {
+                    // 清空表格，保留表头
+                    table.innerHTML = `
+                        <tr>
+                            <th>书名</th>
+                            <th>作者</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    `;
+                    // 遍历每本书，动态创建表格行
+                    books.forEach(function(book) {
+                        let tr = document.createElement('tr');    // 创建一行
+
+                        let td1 = document.createElement('td');   // 书名单元格
+                        td1.textContent = book.title;
+
+                        let td2 = document.createElement('td');   // 作者单元格
+                        td2.textContent = book.author;
+
+                        let td3 = document.createElement('td');   // 状态单元格
+                        td3.textContent = book.status;
+
+                        let td4 = document.createElement('td');   // 操作单元格
+                        let delBtn = document.createElement('button');
+                        delBtn.textContent = '删除';
+                        delBtn.className = 'del-btn';             // 应用删除样式
+                        delBtn.addEventListener('click', function() {
+                            deleteBook(book.title);               // 点击删除时调用
+                        });
+                        td4.appendChild(delBtn);
+
+                        // 四个单元格加到行里
+                        tr.appendChild(td1);
+                        tr.appendChild(td2);
+                        tr.appendChild(td3);
+                        tr.appendChild(td4);
+
+                        // 行加到表格里
+                        table.appendChild(tr);
+                    });
+                });
+        }
+
+        // ==================== 2. 添加图书 ====================
+        function addBook() {
+            let title = titleInput.value;            // 获取书名输入框的值
+            let author = authorInput.value;          // 获取作者输入框的值
+
+            if (!title || !author) {                 // 如果为空就提示
+                alert('书名和作者不能为空！');
+                return;
+            }
+
+            let newBook = {                          // 打包成对象
+                title: title,
+                author: author,
+                status: '在馆'
+            };
+
+            fetch(API + '/books', {                  // 发 POST 请求
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },  // 告诉后端数据格式
+                body: JSON.stringify(newBook)        // 对象转 JSON 字符串
+            })
+                .then(res => res.text())             // 接收后端返回的文字
+                .then(msg => {
+                    alert(msg);                      // 弹出 "添加成功！"
+                    titleInput.value = '';           // 清空书名输入框
+                    authorInput.value = '';          // 清空作者输入框
+                    loadBooks();                     // 刷新表格
+                });
+        }
+
+        // ==================== 3. 删除图书 ====================
+        function deleteBook(title) {
+            if (!confirm('确定删除《' + title + '》吗？')) return;   // 确认弹窗
+
+            fetch(API + '/books/delete', {           // 发 POST 请求
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title })
+            })
+                .then(res => res.text())
+                .then(msg => {
+                    alert(msg);                      // 弹出 "删除成功！"
+                    loadBooks();                     // 刷新表格
+                });
+        }
+
+        // ==================== 4. 绑定事件 ====================
+        addBtn.addEventListener('click', addBook);   // 点添加按钮时调用 addBook
+
+        // 页面加载时自动拉取图书列表
+        loadBooks();
+    </script>
+
+</body>
+</html>
